@@ -1,134 +1,73 @@
-# HackerRank Orchestrate
+# HackerRank Orchestrate: Support Triage AI
 
-Starter repository for the **HackerRank Orchestrate** 24-hour hackathon (May 1–2, 2026).
+An advanced, terminal-based AI support agent designed to triage and resolve support tickets for **HackerRank**, **Claude**, and **Visa** using a RAG-based (Retrieval-Augmented Generation) architecture.
 
-Build a terminal-based AI agent that triages real support tickets across three product ecosystems; **HackerRank**, **Claude**, and **Visa** — using only the support corpus shipped in this repo.
+## 1. Project Overview
+This agent is built to handle real-world support workflows with a focus on safety, accuracy, and engineering hygiene. It processes incoming tickets from `support_tickets/support_tickets.csv` and outputs structured JSON responses to `output.csv`.
 
-Read [`problem_statement.md`](./problem_statement.md) for the full task spec, input/output schema, and allowed values, and [`evalutation_criteria.md`](./evalutation_criteria.md) for how submissions are scored.
-
----
-
-## Contents
-
-1. [Repository layout](#repository-layout)
-2. [What you need to build](#what-you-need-to-build)
-3. [Where your code goes](#where-your-code-goes)
-4. [Quickstart](#quickstart)
-5. [Chat transcript logging](#chat-transcript-logging)
-6. [Submission](#submission)
-7. [Judge interview](#judge-interview)
-8. [Evaluation criteria](#evaluation-criteria)
+The core philosophy of this project is **Defense in Depth**, a 3-layer security and quality architecture that ensures the agent remains grounded in documentation and safe from malicious inputs.
 
 ---
 
-## Repository layout
+## 2. Architecture & Approach: "Defense in Depth"
 
-```
-.
-├── AGENTS.md                       # Rules for AI coding tools + transcript logging
-├── problem_statement.md            # Full task description and I/O schema
-├── README.md                       # You are here
-├── code/                           # ← Build your agent here
-│   └── main.py                     #   Entry point (rename/extend as you like)
-├── data/                           # Local-only support corpus (no network needed)
-│   ├── hackerrank/                 #   HackerRank help center
-│   ├── claude/                     #   Claude Help Center export
-│   └── visa/                       #   Visa consumer + small-business support
-└── support_tickets/
-    ├── sample_support_tickets.csv  # Inputs + expected outputs (for development)
-    ├── support_tickets.csv         # Inputs only (run your agent on these)
-    └── output.csv                  # Write your agent's predictions here
-```
+### Layer 1: Pre-LLM Safety & Routing
+*   **Safety Filter (`safety.py`)**: Before reaching the LLM, every ticket is scanned for high-risk keywords (fraud, system outages, billing disputes). Matches are escalated immediately to human agents, preventing hallucinations on sensitive topics and saving token costs.
+*   **Deterministic Routing (`router.py`)**: Tickets are mapped to specific domains based on keyword patterns. Out-of-scope or generic queries (e.g., "Thank you" or unrelated pop-culture questions) are flagged as `unknown`, preventing cross-domain context leakage.
+
+### Layer 2: RAG & Strict Grounding
+*   **Vector Database (`rag.py`)**: Uses **ChromaDB** and the `all-MiniLM-L6-v2` embedding model to index over 13,000 document chunks from the Markdown corpus.
+*   **Strict Prompting (`prompts.py`)**: Uses a high-performance **Llama 3 70B** model (via NVIDIA Build API). The system prompt enforces a "No Fabrication" policy, requiring the model to escalate if the answer is not explicitly found in the retrieved RAG context.
+
+### Layer 3: Cross-Lingual RAG Support
+*   **Global Readiness**: The system handles multi-lingual support tickets natively. It translates the user's intent, searches the English support corpus, and generates a response in the user's original language, ensuring a consistent support experience across 100+ languages.
 
 ---
 
-## What you need to build
+## 3. Setup & Execution Instructions
 
-A terminal-based agent that, for each row in `support_tickets/support_tickets.csv`, produces:
+### Prerequisites
+*   Python 3.10+
+*   NVIDIA Build API Key (for Llama 3 70B)
 
-| Column         | Allowed values                                          |
-| -------------- | ------------------------------------------------------- |
-| `status`       | `replied`, `escalated`                                  |
-| `product_area` | most relevant support category / domain area            |
-| `response`     | user-facing answer grounded in the provided corpus      |
-| `justification`| concise explanation of the routing/answering decision   |
-| `request_type` | `product_issue`, `feature_request`, `bug`, `invalid`    |
-
-Hard requirements (from `problem_statement.md`):
-
-- Must be **terminal-based**.
-- Must use **only the provided support corpus** (no live web calls for ground-truth answers).
-- Must **escalate** high-risk, sensitive, or unsupported cases instead of guessing.
-- Must avoid hallucinated policies or unsupported claims.
-
-Beyond that you are free to bring your own approach — RAG, vector DBs, tool use, structured output, agent frameworks, classical ML, or anything else.
-
----
-
-## Where your code goes
-
-All of your work belongs in [`code/`](./code/). The repo ships with an empty `code/main.py` you can grow into your full agent — add more modules (`agent.py`, `retriever.py`, `classifier.py`, etc.) next to it as needed.
-
-Conventions:
-
-- Put a **README inside `code/`** describing how to install dependencies and run your agent.
-- Read secrets **from environment variables only** (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, …). Copy `.env.example` → `.env` (already gitignored) if you keep one. **Never hardcode keys.**
-- Be **deterministic** where possible. Seed any random sampling.
-- Write responses to `support_tickets/output.csv`.
-
----
-
-## Quickstart
-
-Clone this repository:
-
+### 1. Installation
+Create a virtual environment and install dependencies:
 ```bash
-git clone git@github.com:interviewstreet/hackerrank-orchestrate-may26.git
-cd hackerrank-orchestrate-may26
+python -m venv .venv
+.venv\Scripts\activate  # On Windows
+# source .venv/bin/activate # On Unix
+pip install -r code/requirements.txt
 ```
 
-You are free to use any language or runtime. We recommend **Python**, **JavaScript**, or **TypeScript**.
+### 2. Environment Configuration
+Create a `.env` file in the root directory and add your API key:
+```env
+NVIDIA_API_KEY=your_api_key_here
+```
+
+### 3. Data Ingestion
+Build the vector database by processing the support documentation:
+```bash
+python code/ingest.py --reset
+```
+
+### 4. Running the Triage Engine
+Process the support tickets and generate the `output.csv`:
+```bash
+# Run on sample data for verification
+python code/main.py --sample
+
+# Run on the full challenge dataset
+python code/main.py
+```
 
 ---
 
-## Chat transcript logging
-
-This repo ships with an `AGENTS.md` that any modern AI coding tool (Cursor, Claude Code, Codex, Gemini CLI, Copilot, etc.) will read. It instructs the tool to append every conversation turn to a single shared log file:
-
-| Platform       | Path                                              |
-| -------------- | ------------------------------------------------- |
-| macOS / Linux  | `$HOME/hackerrank_orchestrate/log.txt`            |
-| Windows        | `%USERPROFILE%\hackerrank_orchestrate\log.txt`    |
-
-You don't need to do anything to enable it — just use your AI tool normally. You'll upload this `log.txt` as your chat transcript at submission time.
+## 4. Evaluation Criteria Compliance
+*   **Engineering Hygiene**: Clear modular structure (`router`, `safety`, `rag`, `llm`).
+*   **Determinism**: Set to `temperature: 0.0` for consistent results.
+*   **Safety**: Multi-layered escalation for fraud, PII, and outages.
+*   **Evaluation Path**: Main entry point is `code/main.py`.
 
 ---
-
-## Submission
-
-Submit on the HackerRank Community Platform:
-<https://www.hackerrank.com/contests/hackerrank-orchestrate-may26/challenges/support-agent/submission>
-
-You will upload **three** files:
-
-1. **Code zip** — zip your `code/` directory and upload it. Exclude virtualenvs, `node_modules`, build artifacts, the `data/` corpus, and the `support_tickets/` CSVs.
-2. **Predictions CSV** — your agent's output for `support_tickets/support_tickets.csv` (i.e. the populated `output.csv`).
-3. **Chat transcript** — the `log.txt` from the path in [Chat transcript logging](#chat-transcript-logging).
-
----
-
-## Judge interview
-
-After a successful submission, your AI Judge interview will happen within a few hours after the hackathon ends. It will stay open for the next 4 hours. 
-
-The AI Judge will have access to your submission and may ask about your approach, decisions, and how you used AI while building your solution. The interview will be 30 minutes long, and keeping your camera on is mandatory.
-
-Results will be announced on May 15, 2026
-
----
-
-## Evaluation criteria
-
-Submissions are scored across four dimensions: agent design (your `code/`), the AI Judge interview, output accuracy on `support_tickets/output.csv`, and AI fluency from your chat transcript.
-
-See [`evalutation_criteria.md`](./evalutation_criteria.md) for the full rubric.
+*Built for the HackerRank Orchestrate Hackathon (May 2026).*

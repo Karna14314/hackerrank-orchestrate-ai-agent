@@ -1,33 +1,21 @@
-# secrets
-.env
-.env.local
-*.pem
-*.key
-
-# deps
-node_modules/
-.pnpm-store/
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
 .venv/
 venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+env/
 
-# build
-dist/
-build/
-*.tsbuildinfo
+# Environment
+.env
 
-# editor / os
-.DS_Store
-.idea/
+# Project Data (Exclude for submission)
+data/
+support_tickets/
+chroma_db/
+output.csv
+
+# IDEs
 .vscode/
-Thumbs.db
-
-# local data / caches the participant may create
-data/index/
-data/embeddings/
-*.sqlite
-*.db
+.idea/
+.DS_Store
